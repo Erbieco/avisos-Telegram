@@ -11,6 +11,7 @@ PLANTILLA = """<b>Terremoto de magnitud {magnitud}</b>
 <b>Fecha:</b> {fecha}
 <b>Hora:</b> {hora}
 
+<a href="{mapa}">🗺️ Ver en el mapa</a>
 <a href="{enlace}">ℹ️ Ficha del IGN</a>
 
 Fuente: Instituto Geográfico Nacional"""
@@ -34,41 +35,25 @@ def crear_mensaje(descripcion, enlace):
         lugar=html.escape(lugar),
         fecha=local.strftime("%d-%m-%Y"),
         hora=local.strftime("%H:%M") + (" (hora canaria)" if canarias else " (hora peninsular)"),
+        mapa=f"https://www.google.com/maps?q={lat},{lon}",
         enlace=html.escape(enlace),
     )
 
 
-def enviar_sismo(descripcion, enlace):
-    """Envía el texto y, debajo, el mapa nativo de Telegram."""
+def enviar_sismo(mensaje):
+    """Envía un solo mensaje, sin vista previa de enlaces."""
     import requests
     from avisos import TOKEN, CANAL
 
-    api = f"https://api.telegram.org/bot{TOKEN}/"
-    r = requests.post(api + "sendMessage", timeout=30, data={
+    r = requests.post(f"https://api.telegram.org/bot{TOKEN}/sendMessage", timeout=30, data={
         "chat_id": CANAL,
-        "text": crear_mensaje(descripcion, enlace),
+        "text": mensaje,
         "parse_mode": "HTML",
         "link_preview_options": json.dumps({"is_disabled": True}),
     })
     if not r.ok:
         print("Error de Telegram:", r.status_code, r.text)
-        return False
-
-    punto = re.search(r"(-?\d+\.\d+),\s*(-?\d+\.\d+)", descripcion)
-    if punto:
-        time.sleep(1)
-        try:
-            m = requests.post(api + "sendLocation", timeout=30, data={
-                "chat_id": CANAL,
-                "latitude": punto.group(1),
-                "longitude": punto.group(2),
-                "disable_notification": True,
-            })
-            if not m.ok:
-                print("No se pudo enviar el mapa:", m.status_code, m.text)
-        except requests.RequestException as e:
-            print("No se pudo enviar el mapa:", type(e).__name__)
-    return True
+    return r.ok
 
 
 def main():
@@ -93,7 +78,7 @@ def main():
         clave = item.get("link", "")
         if clave in vistos:
             continue
-        if enviar_sismo(limpiar(item.get("summary", "")), clave):
+        if enviar_sismo(crear_mensaje(limpiar(item.get("summary", "")), clave)):
             vistos.append(clave)
             time.sleep(3)
         else:
