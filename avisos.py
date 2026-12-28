@@ -14,7 +14,7 @@ FUENTES = [
 ]
 
 # Negrita: <b>texto</b>
-PLANTILLA = """<b>Avisos de fenómenos meteorológicos adversos según el Plan Meteoalerta de la Agencia Estatal de Meteorología (AEMET) para {zona}.</b>
+PLANTILLA = """<b>AEMET - Avisos de fenómenos meteorológicos adversos para el {zona}</b>
 
 <b>Aviso:</b> {circulo} Nivel {nivel}
 <b>Tipo de aviso:</b> {tipo}
@@ -24,7 +24,7 @@ PLANTILLA = """<b>Avisos de fenómenos meteorológicos adversos según el Plan M
 <b>Hora de inicio:</b> {hora_inicio}
 <b>Hora de remate:</b> {hora_remate}
 
-_______________________
+_________________________________
 <b>INFORMACIÓN SOBRE EL TIPO DE AVISO:</b>
 
 {explicacion}
@@ -86,7 +86,8 @@ def limpiar(texto):
 def enviar(mensaje):
     r = requests.post(
         f"https://api.telegram.org/bot{TOKEN}/sendMessage",
-        data={"chat_id": CANAL, "text": mensaje, "parse_mode": "HTML"},
+        data={"chat_id": CANAL, "text": mensaje, "parse_mode": "HTML",
+              "link_preview_options": json.dumps({"is_disabled": True})},
         timeout=30,
     )
     if not r.ok:
