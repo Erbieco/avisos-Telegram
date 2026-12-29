@@ -24,7 +24,7 @@ PLANTILLA = """<b>AEMET - Avisos de fenómenos meteorológicos adversos para el 
 <b>Hora de inicio:</b> {hora_inicio}
 <b>Hora de remate:</b> {hora_remate}
 
-_________________________________
+{barra}
 <b>INFORMACIÓN SOBRE EL TIPO DE AVISO:</b>
 
 {explicacion}
@@ -55,6 +55,7 @@ def crear_mensaje(titulo, descripcion, enlace):
     circulo, explicacion = NIVELES[nivel]
     return PLANTILLA.format(
         circulo=circulo,
+        barra={"verde": "🟩", "amarillo": "🟨", "naranja": "🟧", "rojo": "🟥"}[nivel] * 10,
         nivel=nivel,
         tipo=html.escape(partes[2]),
         zona=html.escape(". ".join(partes[3:])),
