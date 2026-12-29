@@ -55,7 +55,7 @@ def crear_mensaje(titulo, descripcion, enlace):
     circulo, explicacion = NIVELES[nivel]
     return PLANTILLA.format(
         circulo=circulo,
-        barra={"verde": "🟩", "amarillo": "🟨", "naranja": "🟧", "rojo": "🟥"}[nivel] * 10,
+        barra={"verde": "🟩", "amarillo": "🟨", "naranja": "🟧", "rojo": "🟥"}[nivel] * 12,
         nivel=nivel,
         tipo=html.escape(partes[2]),
         zona=html.escape(". ".join(partes[3:])),
