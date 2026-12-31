@@ -1,4 +1,5 @@
 import hashlib, html, json, os, re, sys, time, unicodedata
+import xml.etree.ElementTree as ET
 import feedparser, requests
 
 # ====== CONFIGURA AQUÍ ======
@@ -20,9 +21,9 @@ PLANTILLA = """<b>AEMET - Avisos de fenómenos meteorológicos adversos para el 
 <b>Tipo de aviso:</b> {tipo}
 <b>Zona:</b> {zona}
 <b>Fecha de inicio:</b> {fecha_inicio}
-<b>Fecha de remate:</b> {fecha_remate}
+<b>Fecha de fin:</b> {fecha_remate}
 <b>Hora de inicio:</b> {hora_inicio}
-<b>Hora de remate:</b> {hora_remate}
+<b>Hora de fin:</b> {hora_remate}{detalle}
 
 {barra}
 <b>INFORMACIÓN SOBRE EL TIPO DE AVISO:</b>
@@ -42,7 +43,27 @@ NIVELES = {
 # ============================
 
 
-def crear_mensaje(titulo, descripcion, enlace):
+def leer_detalle(url):
+    """Lee del archivo CAP de AEMET la descripción y la probabilidad."""
+    if not url.endswith(".xml"):
+        return "", ""
+    ns = {"c": "urn:oasis:names:tc:emergency:cap:1.2"}
+    try:
+        r = requests.get(url, timeout=30)
+        r.raise_for_status()
+        for info in ET.fromstring(r.content).findall("c:info", ns):
+            if info.findtext("c:language", "", ns).startswith("es"):
+                prob = ""
+                for par in info.findall("c:parameter", ns):
+                    if "probabilidad" in par.findtext("c:valueName", "", ns):
+                        prob = par.findtext("c:value", "", ns)
+                return info.findtext("c:description", "", ns).strip(), prob
+    except (requests.RequestException, ET.ParseError) as e:
+        print("No se pudo leer el detalle:", url, e)
+    return "", ""
+
+
+def crear_mensaje(titulo, descripcion, enlace, detalle="", probabilidad=""):
     nivel = re.search(r"nivel (verde|amarillo|naranja|rojo)", titulo, re.I)
     partes = [p.strip(" .") for p in titulo.split(". ")]
     momentos = re.findall(r"(\d{1,2}:\d{2}) (\d{2}-\d{2}-\d{4})", descripcion)
@@ -53,7 +74,14 @@ def crear_mensaje(titulo, descripcion, enlace):
 
     nivel = nivel.group(1).lower()
     circulo, explicacion = NIVELES[nivel]
+    extra = ""
+    if detalle:
+        extra += f"\n\n<b>Descripción:</b> {html.escape(detalle[:1200])}"
+    if probabilidad:
+        extra += f"\n<b>Probabilidad:</b> {html.escape(probabilidad)}"
+
     return PLANTILLA.format(
+        detalle=extra,
         circulo=circulo,
         barra={"verde": "🟩", "amarillo": "🟨", "naranja": "🟧", "rojo": "🟥"}[nivel] * 12,
         nivel=nivel,
@@ -123,11 +151,12 @@ def main():
             if zonas and not any(normalizar(z) in texto for z in zonas):
                 continue
 
-            clave = hashlib.sha256(texto.encode()).hexdigest()
+            detalle, probabilidad = leer_detalle(item.get("link", ""))
+            clave = hashlib.sha256((texto + detalle).encode()).hexdigest()
             if clave in vistos:
                 continue
 
-            mensaje = crear_mensaje(titulo, descripcion, fuente.get("mapa") or item.get("link", ""))
+            mensaje = crear_mensaje(titulo, descripcion, fuente.get("mapa") or item.get("link", ""), detalle, probabilidad)
             if enviar(mensaje):
                 vistos.append(clave)
                 time.sleep(3)
